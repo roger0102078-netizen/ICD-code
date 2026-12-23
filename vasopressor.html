@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>升壓劑流速換算 — 急診</title>
+<style>
+:root{
+  --paper:#F5F7F8;
+  --card:#FFFFFF;
+  --ink:#12171C;
+  --slate:#5D6B78;
+  --faint:#8B98A4;
+  --line:#DCE3E8;
+  --rule:#EDF1F4;
+  --ok:#0F6E56;
+  --ok-bg:#E4F3ED;
+  --caution:#8A5A05;
+  --caution-bg:#FBEFD8;
+  --ceiling:#A32D2D;
+  --ceiling-bg:#FBE9E9;
+  --num:ui-monospace,"SF Mono","JetBrains Mono","Roboto Mono",Menlo,Consolas,monospace;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC","Microsoft JhengHei","Helvetica Neue",sans-serif;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;padding-bottom:3rem}
+.wrap{max-width:620px;margin:0 auto;padding:0 16px}
+
+header.top{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--line);padding-top:14px}
+.brand{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:10px}
+.brand h1{margin:0;font-size:17px;font-weight:600;letter-spacing:.01em}
+.brand span{font-size:11px;color:var(--faint);font-family:var(--num);letter-spacing:.08em;text-transform:uppercase}
+
+.wt{display:flex;align-items:center;gap:12px;padding-bottom:12px}
+.wt label{font-size:13px;color:var(--slate);white-space:nowrap}
+.wt input[type=range]{flex:1;min-width:0;accent-color:var(--ink);height:26px}
+.wt .val{font-family:var(--num);font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;min-width:66px;text-align:right}
+.wt .val em{font-style:normal;font-size:12px;color:var(--faint);margin-left:3px;font-weight:400}
+.wtnum{width:74px;font-family:var(--num);font-size:16px;font-variant-numeric:tabular-nums;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;margin-top:16px;overflow:hidden}
+.chead{padding:14px 16px 12px;border-bottom:1px solid var(--rule)}
+.cname{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.cname b{font-size:17px;font-weight:600;letter-spacing:.005em}
+.conc{font-family:var(--num);font-size:15px;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--rule);padding:2px 8px;border-radius:5px;white-space:nowrap}
+.mix{font-size:12.5px;color:var(--slate);margin-top:4px;font-variant-numeric:tabular-nums}
+
+.recipe{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:12px 16px;border-bottom:1px solid var(--rule);background:#FBFCFD}
+.recipe.hidden{display:none}
+.fld label{display:block;font-size:11px;color:var(--faint);margin-bottom:3px;letter-spacing:.02em}
+.fld input{width:100%;font-family:var(--num);font-size:15px;font-variant-numeric:tabular-nums;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.recipe .full{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--slate)}
+.recipe .full input{width:auto;margin:0}
+
+.presets{display:flex;flex-wrap:wrap;gap:6px;padding:10px 16px;border-bottom:1px solid var(--rule);background:#FBFCFD}
+.presets button{flex:0 0 auto;font-size:12.5px;padding:5px 10px;border-radius:14px;background:var(--card);border:1px solid var(--line);color:var(--slate);line-height:1.35}
+.presets button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:#fff}
+
+.ladder{padding:2px 0}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 16px;border-top:1px solid var(--rule)}
+.row:first-child{border-top:none}
+.row .dose{font-family:var(--num);font-size:14px;font-variant-numeric:tabular-nums;color:var(--slate)}
+.row .dose i{font-style:normal;font-size:11.5px;margin-left:7px;padding:1px 6px;border-radius:4px;letter-spacing:.02em;font-family:var(--sans)}
+.row .rate{font-family:var(--num);font-size:21px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.row .rate u{text-decoration:none;font-size:11px;font-weight:400;color:var(--faint);margin-left:4px}
+.t-ok .dose i{background:var(--ok-bg);color:var(--ok)}
+.t-caution{background:var(--caution-bg)}
+.t-caution .dose,.t-caution .rate{color:var(--caution)}
+.t-caution .dose i{background:#F4DFB4;color:var(--caution)}
+.t-ceiling{background:var(--ceiling-bg)}
+.t-ceiling .dose,.t-ceiling .rate{color:var(--ceiling)}
+.t-ceiling .dose i{background:#F6D5D5;color:var(--ceiling)}
+
+.opts{display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:12px 0 2px}
+.opts .olab{font-size:12.5px;color:var(--slate)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.seg button{flex:0 0 auto;border:none;border-radius:0;font-size:13px;padding:6px 11px;background:transparent;color:var(--slate)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:#fff}
+.prate{font-size:12.5px;color:var(--slate);display:inline-flex;align-items:center;gap:5px}
+.prate input{width:62px;font-family:var(--num);font-size:13px;font-variant-numeric:tabular-nums;text-align:right;padding:5px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.prate.off{display:none}
+
+.bolus{border-top:1px solid var(--line);background:#F4F7F8;padding:12px 16px}
+.bolus h3{margin:0 0 2px;font-size:13px;font-weight:600;letter-spacing:.02em}
+.bolus .rec{font-size:12px;color:var(--slate);margin:0 0 9px;line-height:1.55}
+.brow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--rule)}
+.brow .bd{font-family:var(--num);font-size:14px;font-variant-numeric:tabular-nums;color:var(--slate)}
+.brow .bv{font-family:var(--num);font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em;white-space:nowrap}
+.brow .bv u{text-decoration:none;font-size:11px;font-weight:400;color:var(--faint);margin-left:4px}
+.bwarn{margin:9px 0 0;font-size:11.5px;line-height:1.6;color:var(--ceiling);background:var(--ceiling-bg);border-radius:6px;padding:7px 9px}
+.bevid{margin:7px 0 0;font-size:11.5px;line-height:1.6;color:var(--faint)}
+
+.back{display:flex;align-items:center;gap:10px;padding:12px 16px;border-top:1px solid var(--line);background:#FBFCFD}
+.back label{font-size:12.5px;color:var(--slate);white-space:nowrap}
+.back input{width:82px;font-family:var(--num);font-size:15px;font-variant-numeric:tabular-nums;text-align:right;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink)}
+.back .out{margin-left:auto;font-family:var(--num);font-size:15px;font-variant-numeric:tabular-nums;font-weight:600;text-align:right}
+.back .out small{display:block;font-size:11px;font-weight:400;color:var(--faint);font-family:var(--sans)}
+
+.note{font-size:12.5px;color:var(--slate);padding:11px 16px;border-top:1px solid var(--rule);background:#FBFCFD}
+
+.bar{display:flex;gap:8px;margin-top:18px}
+button{flex:1;font-family:var(--sans);font-size:14px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;cursor:pointer}
+button:hover{border-color:var(--faint)}
+button:active{transform:scale(.99)}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+footer{margin-top:22px;font-size:12px;line-height:1.75;color:var(--faint)}
+footer b{color:var(--slate);font-weight:600}
+footer ol{margin:6px 0 0;padding-left:1.15em}
+footer .sig{margin:14px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--slate);letter-spacing:.04em}
+
+@media (max-width:400px){
+  .recipe{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .row .rate{font-size:19px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <h1>升壓劑流速換算</h1>
+    <span>mL / hr</span>
+  </div>
+  <div class="wt">
+    <label for="wtRange">體重</label>
+    <input type="range" id="wtRange" min="20" max="150" step="1" value="60" aria-label="體重 (公斤)">
+    <input type="number" class="wtnum" id="wtNum" min="1" max="300" step="0.5" value="60" aria-label="體重輸入">
+    <div class="val" aria-hidden="true"><span id="wtEcho">60</span><em>kg</em></div>
+  </div>
+</header>
+
+<div class="opts">
+  <span class="olab">推注方式</span>
+  <div class="seg" role="group" aria-label="推注方式">
+    <button type="button" id="mPump" aria-pressed="true">Pump 由袋給</button>
+    <button type="button" id="mSyr" aria-pressed="false">專用針筒</button>
+  </div>
+  <label class="prate" id="prateWrap">全速 <input type="number" id="pumpMax" min="50" max="1200" step="1" value="999"> mL/hr</label>
+</div>
+
+<main id="cards"></main>
+
+<div class="bar">
+  <button type="button" id="toggleMix">顯示泡法設定</button>
+  <button type="button" id="reset">回到預設泡法</button>
+</div>
+
+<footer>
+  <b>使用前請確認</b>
+  <ol>
+    <li>預設 amp 規格：norepinephrine 4 mg/4 mL、epinephrine 1 mg/1 mL、dopamine 200 mg/5 mL、vasopressin 20 U/1 mL。Dopamine 預設為 Easydopa 預配軟袋 400 mg/250 mL；院內規格或泡法不同請用卡片上的選項切換，或在泡法設定中改。</li>
+    <li>預設以標示稀釋量計算濃度；勾選「含 amp 容積」後改以實際總液量計算。</li>
+    <li>劑量分層僅為換算輔助：norepinephrine 一般上限 0.5、極限 3 mcg/kg/min；epinephrine 一般上限 0.5、極限 1 mcg/kg/min；dopamine 一般上限 15、極限 20 mcg/kg/min；vasopressin 0.03–0.04 U/min 固定劑量。實際上限依院內 protocol 與臨床判斷為準。</li>
+    <li>推注 (push-dose) 劑量取自現有文獻常用範圍：norepinephrine 4–16 mcg、epinephrine 10–20 mcg（可至 50）、vasopressin 0.5–2 U。目前證據以觀察性研究與麻醉科小型隨機試驗為主，尚無大型 ED 隨機試驗；主要風險來自稀釋與給藥錯誤，務必使用專用稀釋針筒並標示清楚。</li>
+    <li>本工具不取代醫囑核對，給藥前仍應雙重確認。</li>
+  </ol>
+  <p class="sig">黃弘欣 製作</p>
+</footer>
+
+</div>
+
+<script>
+(function(){
+"use strict";
+
+var DEFAULTS = [
+  {id:"ne", name:"Norepinephrine", zh:"", unit:"mcg", perAmp:4, ampUnit:"mg", factor:1000,
+   amps:8, vol:500, ampVol:4, diluent:"D5W", weightBased:true,
+   ladder:[0.03,0.05,0.1,0.2,0.3,0.5,1,2,3], safeMax:0.5, ceiling:2,
+   bolus:{doses:[4,8,16], unit:"mcg", conc:10,
+     recipe:"取 NE 1 mL (1 mg) + NS 9 mL → 100 mcg/mL；再取 1 mL + NS 9 mL → 10 mcg/mL",
+     freq:"每 2–5 分鐘可重複，同時準備持續輸注",
+     evid:"多為觀察性研究與麻醉科小型 RCT；常用 4–16 mcg。"},
+   note:"以 4 mg/amp 計。0.5 mcg/kg/min 以上多數情況應同時評估加上第二線升壓劑。"},
+  {id:"epi", name:"Epinephrine", zh:"", unit:"mcg", perAmp:1, ampUnit:"mg", factor:1000,
+   amps:5, vol:250, ampVol:1, diluent:"NS", weightBased:true,
+   ladder:[0.01,0.02,0.05,0.1,0.2,0.3,0.5,1], safeMax:0.5, ceiling:1,
+   bolus:{doses:[10,20,50], unit:"mcg", conc:10,
+     recipe:"取 Epi 1 mL (1 mg) + NS 9 mL → 100 mcg/mL；再取 1 mL + NS 9 mL → 10 mcg/mL",
+     freq:"每 2–5 分鐘可重複，同時準備持續輸注",
+     evid:"ED 實務最常用 10–20 mcg；多中心回溯研究中位劑量 20 mcg。"},
+   note:"低劑量偏 β 效應、高劑量偏 α；注意心搏過速與乳酸上升。"},
+  {id:"dopa", name:"Dopamine", zh:"", unit:"mcg", perAmp:400, ampUnit:"mg", factor:1000,
+   amps:1, vol:250, ampVol:5, diluent:"D5W", weightBased:true, premix:true,
+   ladder:[2,3,5,7.5,10,15,20], safeMax:15, ceiling:20,
+   noBolus:"Dopamine 無推注 (push-dose) 適應症，起效慢且心律不整風險高；需快速升壓請用 epinephrine 或 norepinephrine 推注。",
+   presets:[
+     {label:"Easydopa 400 mg/250 mL", premix:true, amps:1, perAmp:400, vol:250},
+     {label:"Easydopa 800 mg/500 mL", premix:true, amps:1, perAmp:800, vol:500},
+     {label:"2 amp in 250 mL", premix:false, amps:2, perAmp:200, vol:250},
+     {label:"1 amp in 250 mL", premix:false, amps:1, perAmp:200, vol:250}
+   ],
+   note:"約 1–5 以多巴胺受體為主、5–10 偏 β1、>10 偏 α1；一般上限 20 mcg/kg/min。心律不整風險高於 norepinephrine。"},
+  {id:"vaso", name:"Vasopressin", zh:"", unit:"U", perAmp:20, ampUnit:"U", factor:1,
+   amps:6, vol:250, ampVol:1, diluent:"NS", weightBased:false,
+   ladder:[0.01,0.02,0.03,0.04,0.06], safeMax:0.04, ceiling:0.06,
+   bolus:{doses:[0.5,1,2], unit:"U", conc:1,
+     recipe:"取 Vasopressin 1 mL (20 U) + NS 19 mL → 1 U/mL",
+     freq:"依反應可重複，建議間隔較長",
+     evid:"證據多來自心臟麻醉與圍術期，急診資料有限；適用於兒茶酚胺反應不佳或酸血症時。"},
+   note:"固定劑量，不隨體重調整。超過 0.04 U/min 需留意肢端與腸繫膜缺血。"}
+];
+
+var state = {wt:60, showMix:false, bolusMode:"pump", pumpMax:999, drugs:JSON.parse(JSON.stringify(DEFAULTS))};
+
+function load(){
+  try{
+    var raw = window.localStorage.getItem("vasoCalc.v1");
+    if(!raw) return;
+    var s = JSON.parse(raw);
+    if(s && typeof s.wt === "number") state.wt = s.wt;
+    if(s && (s.bolusMode === "pump" || s.bolusMode === "syringe")) state.bolusMode = s.bolusMode;
+    if(s && typeof s.pumpMax === "number" && s.pumpMax > 0) state.pumpMax = s.pumpMax;
+    if(s && s.drugs) state.drugs.forEach(function(d){
+      var m = s.drugs[d.id];
+      if(!m) return;
+      ["amps","vol","ampVol","perAmp"].forEach(function(k){ if(typeof m[k]==="number" && m[k]>0) d[k]=m[k]; });
+      d.inclAmp = !!m.inclAmp;
+      if(typeof m.premix === "boolean") d.premix = m.premix;
+    });
+  }catch(e){}
+}
+function save(){
+  try{
+    var d = {};
+    state.drugs.forEach(function(x){ d[x.id]={amps:x.amps,vol:x.vol,ampVol:x.ampVol,perAmp:x.perAmp,inclAmp:x.inclAmp,premix:x.premix}; });
+    window.localStorage.setItem("vasoCalc.v1", JSON.stringify({wt:state.wt, bolusMode:state.bolusMode, pumpMax:state.pumpMax, drugs:d}));
+  }catch(e){}
+}
+
+function totalVol(d){ return (d.inclAmp && !d.premix) ? d.vol + d.amps*d.ampVol : d.vol; }
+function mixText(d){
+  if(d.premix) return "預配軟袋 "+(d.amps*d.perAmp)+" "+d.ampUnit+" / "+d.vol+" mL "+d.diluent;
+  return d.amps+" amp ("+d.perAmp+" "+d.ampUnit+"/amp) in "+d.vol+" mL "+d.diluent+
+         (d.inclAmp ? " · 總液量 "+totalVol(d).toFixed(0)+" mL" : "");
+}
+function concText(d){ var c = conc(d); return d.weightBased ? c.toFixed(1)+" mcg/mL" : c.toFixed(2)+" U/mL"; }
+function conc(d){ return (d.amps * d.perAmp * d.factor) / totalVol(d); }
+function rate(d, dose){ return d.weightBased ? dose*state.wt*60/conc(d) : dose*60/conc(d); }
+function doseFromRate(d, r){ return d.weightBased ? r*conc(d)/(60*state.wt) : r*conc(d)/60; }
+function tier(d, dose){ return dose >= d.ceiling ? "ceiling" : dose >= d.safeMax ? "caution" : "ok"; }
+function fmtDose(x){ return x < 0.1 ? x.toFixed(2) : x < 1 ? String(x) : String(x); }
+function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+
+function ladderHTML(d){
+  return d.ladder.map(function(dose){
+    var t = tier(d, dose);
+    var tag = dose === d.safeMax ? "一般上限" : dose >= d.ceiling ? "極限" : dose === d.ladder[0] ? "起始" : "";
+    var unitTxt = d.weightBased ? d.unit+"/kg/min" : d.unit+"/min";
+    return '<div class="row t-'+t+'">'+
+      '<span class="dose">'+fmtDose(dose)+' '+unitTxt+(tag?'<i>'+tag+'</i>':'')+'</span>'+
+      '<span class="rate">'+rate(d,dose).toFixed(1)+'<u>mL/hr</u></span></div>';
+  }).join("");
+}
+
+function presetsHTML(d){
+  if(!d.presets) return "";
+  return '<div class="presets">'+d.presets.map(function(p,i){
+    var on = (!!p.premix === !!d.premix) && p.amps===d.amps && p.perAmp===d.perAmp && p.vol===d.vol;
+    return '<button type="button" data-preset="'+i+'" aria-pressed="'+(on?"true":"false")+'">'+esc(p.label)+'</button>';
+  }).join("")+'</div>';
+}
+
+function recipeHTML(d){
+  if(d.premix){
+    return '<div class="fld"><label>袋內總含量 ('+d.ampUnit+')</label><input type="number" data-f="perAmp" min="1" step="10" value="'+(d.amps*d.perAmp)+'"></div>'+
+           '<div class="fld"><label>袋裝體積 (mL)</label><input type="number" data-f="vol" min="10" step="10" value="'+d.vol+'"></div>';
+  }
+  return '<div class="fld"><label>amp 數</label><input type="number" data-f="amps" min="0.5" step="0.5" value="'+d.amps+'"></div>'+
+    '<div class="fld"><label>每 amp ('+d.ampUnit+')</label><input type="number" data-f="perAmp" min="0.1" step="0.1" value="'+d.perAmp+'"></div>'+
+    '<div class="fld"><label>稀釋量 (mL)</label><input type="number" data-f="vol" min="10" step="10" value="'+d.vol+'"></div>'+
+    '<label class="full"><input type="checkbox" data-f="inclAmp"'+(d.inclAmp?' checked':'')+'>含 amp 容積（每 amp <input type="number" data-f="ampVol" min="0.1" step="0.5" value="'+d.ampVol+'" style="width:56px">mL）</label>';
+}
+
+function bolusHTML(d){
+  if(d.noBolus) return '<div class="bolus"><h3>推注 (push-dose)</h3><p class="rec" style="margin:0">'+esc(d.noBolus)+'</p></div>';
+  if(!d.bolus) return "";
+  var b = d.bolus, pump = state.bolusMode === "pump";
+  var useConc = pump ? conc(d) : b.conc;
+  var head, rec, small = false;
+  if(pump){
+    head = '推注 (push-dose) · Pump 由目前輸注袋給';
+    rec = '濃度 '+(d.weightBased ? useConc.toFixed(1)+' mcg/mL' : useConc.toFixed(2)+' U/mL')+
+          '　·　'+esc(b.freq);
+  }else{
+    head = '推注 (push-dose) · '+b.conc+' '+b.unit+'/mL 專用針筒';
+    rec = esc(b.recipe)+'<br>'+esc(b.freq);
+  }
+  var rows = b.doses.map(function(x){
+    var mL = x / useConc;
+    if(mL < 0.2) small = true;
+    var sub = pump ? ' <u style="text-decoration:none;color:var(--faint);font-size:11px;margin-left:8px">全速 '+state.pumpMax+' mL/hr ≈ '+(mL*3600/state.pumpMax).toFixed(1)+' 秒</u>' : '';
+    return '<div class="brow"><span class="bd">'+x+' '+b.unit+sub+'</span>'+
+      '<span class="bv">'+mL.toFixed(2)+'<u>mL</u></span></div>';
+  }).join("");
+  var warn = (pump && small) ? '<p class="bwarn">部分劑量所需體積 &lt;0.2 mL，已接近或低於多數輸液幫浦的 bolus 解析度（常為 0.1 mL）。此濃度下建議改用較低劑量檔或專用針筒。</p>' : '';
+  return '<div class="bolus"><h3>'+head+'</h3><p class="rec">'+rec+'</p>'+rows+warn+
+    '<p class="bevid">'+esc(b.evid)+'</p></div>';
+}
+
+function cardHTML(d){
+  return '<section class="card" data-id="'+d.id+'">'+
+    '<div class="chead"><div class="cname"><b>'+esc(d.name)+'</b><span class="conc">'+concText(d)+'</span></div>'+
+    '<div class="mix">'+esc(mixText(d))+'</div></div>'+
+    presetsHTML(d)+
+    '<div class="recipe'+(state.showMix?'':' hidden')+'">'+recipeHTML(d)+'</div>'+
+    '<div class="ladder">'+ladderHTML(d)+'</div>'+
+    bolusHTML(d)+
+    '<div class="back"><label for="b_'+d.id+'">目前流速</label>'+
+      '<input type="number" id="b_'+d.id+'" data-f="back" min="0" step="0.1" placeholder="mL/hr">'+
+      '<span class="out" data-out="'+d.id+'">—<small>換算劑量</small></span></div>'+
+    '<div class="note">'+esc(d.note)+'</div>'+
+  '</section>';
+}
+
+function render(){
+  document.getElementById("cards").innerHTML = state.drugs.map(cardHTML).join("");
+  document.getElementById("toggleMix").textContent = state.showMix ? "收合泡法設定" : "顯示泡法設定";
+  var pump = state.bolusMode === "pump";
+  document.getElementById("mPump").setAttribute("aria-pressed", pump ? "true" : "false");
+  document.getElementById("mSyr").setAttribute("aria-pressed", pump ? "false" : "true");
+  document.getElementById("prateWrap").classList.toggle("off", !pump);
+}
+
+function updateBack(id, val){
+  var d = state.drugs.filter(function(x){return x.id===id;})[0];
+  var el = document.querySelector('[data-out="'+id+'"]');
+  if(!(val > 0)){ el.innerHTML = "—<small>換算劑量</small>"; el.style.color=""; return; }
+  var dose = doseFromRate(d, val);
+  var unitTxt = d.weightBased ? d.unit+"/kg/min" : d.unit+"/min";
+  var t = tier(d, dose);
+  el.style.color = t==="ceiling" ? "var(--ceiling)" : t==="caution" ? "var(--caution)" : "var(--ok)";
+  el.innerHTML = (dose<0.1?dose.toFixed(3):dose.toFixed(2))+" "+unitTxt+
+    "<small>"+(t==="ceiling"?"已達極限":t==="caution"?"超過一般上限":"一般範圍內")+"</small>";
+}
+
+function setWeight(v){
+  v = parseFloat(v);
+  if(!(v>0)) return;
+  state.wt = Math.min(300, v);
+  document.getElementById("wtEcho").textContent = (state.wt % 1 === 0) ? state.wt : state.wt.toFixed(1);
+  document.getElementById("wtRange").value = Math.max(20, Math.min(150, state.wt));
+  document.getElementById("wtNum").value = state.wt;
+  render(); save();
+}
+
+document.getElementById("wtRange").addEventListener("input", function(e){ setWeight(e.target.value); });
+document.getElementById("wtNum").addEventListener("input", function(e){ setWeight(e.target.value); });
+
+document.getElementById("cards").addEventListener("input", function(e){
+  var f = e.target.getAttribute("data-f");
+  if(!f) return;
+  var id = e.target.closest(".card").getAttribute("data-id");
+  if(f === "back"){ updateBack(id, parseFloat(e.target.value)); return; }
+  var d = state.drugs.filter(function(x){return x.id===id;})[0];
+  if(f === "inclAmp"){ d.inclAmp = e.target.checked; }
+  else{
+    var v = parseFloat(e.target.value);
+    if(!(v>0)) return;
+    d[f] = v;
+  }
+  var head = document.querySelector('.card[data-id="'+id+'"] .chead');
+  head.querySelector(".conc").textContent = concText(d);
+  head.querySelector(".mix").textContent = mixText(d);
+  document.querySelector('.card[data-id="'+id+'"] .ladder').innerHTML = ladderHTML(d);
+  var bk = document.getElementById("b_"+id);
+  if(bk && bk.value) updateBack(id, parseFloat(bk.value));
+  save();
+});
+
+document.getElementById("cards").addEventListener("click", function(e){
+  var btn = e.target.closest("[data-preset]");
+  if(!btn) return;
+  var id = btn.closest(".card").getAttribute("data-id");
+  var d = state.drugs.filter(function(x){return x.id===id;})[0];
+  var p = d.presets[parseInt(btn.getAttribute("data-preset"),10)];
+  d.premix = !!p.premix; d.amps = p.amps; d.perAmp = p.perAmp; d.vol = p.vol;
+  if(d.premix) d.inclAmp = false;
+  render(); save();
+});
+
+document.getElementById("mPump").addEventListener("click", function(){ state.bolusMode="pump"; render(); save(); });
+document.getElementById("mSyr").addEventListener("click", function(){ state.bolusMode="syringe"; render(); save(); });
+document.getElementById("pumpMax").addEventListener("input", function(e){
+  var v = parseFloat(e.target.value);
+  if(!(v>0)) return;
+  state.pumpMax = v; render(); save();
+  document.getElementById("pumpMax").focus();
+});
+
+document.getElementById("toggleMix").addEventListener("click", function(){
+  state.showMix = !state.showMix;
+  document.querySelectorAll(".recipe").forEach(function(el){ el.classList.toggle("hidden", !state.showMix); });
+  this.textContent = state.showMix ? "收合泡法設定" : "顯示泡法設定";
+});
+
+document.getElementById("reset").addEventListener("click", function(){
+  state.drugs = JSON.parse(JSON.stringify(DEFAULTS));
+  render(); save();
+});
+
+load();
+document.getElementById("pumpMax").value = state.pumpMax;
+setWeight(state.wt);
+})();
+</script>
+</body>
+</html>
